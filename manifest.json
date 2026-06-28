@@ -1,0 +1,25 @@
+{
+  "name": "HTML File Generator Pro",
+  "short_name": "FileGen Pro",
+  "description": "Professional file generator with offline support and folder management",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f0f23",
+  "theme_color": "#00ffcc",
+  "orientation": "portrait",
+  "categories": ["productivity", "development", "utilities"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

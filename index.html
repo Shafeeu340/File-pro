@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>HTML File Generator · PWA</title>
+    <!-- PWA manifest -->
+    <link rel="manifest" href="manifest.json">
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/theme/dracula.min.css">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 25%, #16213e 50%, #0f3460 75%, #0a1428 100%);
+            background-attachment: fixed;
+            color: #e0e6ed;
+            padding: 10px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            position: relative;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: radial-gradient(2px 2px at 20px 30px, rgba(0,255,204,0.15), transparent),
+                              radial-gradient(2px 2px at 40px 70px, rgba(0,212,255,0.1), transparent),
+                              radial-gradient(1px 1px at 90px 40px, rgba(255,255,255,0.05), transparent),
+                              radial-gradient(1px 1px at 130px 80px, rgba(0,255,204,0.1), transparent);
+            background-size: 200px 200px;
+            animation: float 20s infinite linear;
+            pointer-events: none;
+            z-index: -1;
+        }
+        @keyframes float {
+            0% { transform: translate(0,0) rotate(0deg); }
+            33% { transform: translate(30px,-30px) rotate(120deg); }
+            66% { transform: translate(-20px,20px) rotate(240deg); }
+            100% { transform: translate(0,0) rotate(360deg); }
+        }
+        .container {
+            max-width: 100%; width: 100%; max-width: 420px;
+            background: rgba(37,37,37,0.85);
+            border-radius: 20px;
+            padding: 20px 16px 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6), 0 0 80px rgba(0,255,204,0.08), inset 0 1px 0 rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(0,255,204,0.2);
+            position: relative;
+            animation: slideIn 0.6s ease-out;
+        }
+        @keyframes slideIn { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:translateY(0); } }
+        h1 {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #00ffcc 0%, #00d4ff 50%, #0099ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            text-shadow: 0 0 40px rgba(0,255,204,0.3);
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        h1 i { -webkit-text-fill-color: initial; color: #00ffcc; }
+        .section { margin-bottom: 16px; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,0.2); }
+        .section-header {
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; padding: 12px 16px;
+            background: linear-gradient(90deg, #2c3e50, #34495e);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background 0.2s;
+        }
+        .section-header:hover { background: linear-gradient(90deg, #2c3e50, #3d566e); }
+        .section-header h2 { font-size: 1rem; color: #00d4ff; display: flex; align-items: center; gap: 8px; }
+        .section-header span { font-size: 0.9rem; transition: transform 0.3s; }
+        .section-content { display: none; padding: 14px; background: #1e1e2e; }
+        .section-content.active { display: block; }
+        .codemirror { border: 2px solid #00d4ff; border-radius: 10px; overflow: hidden; transition: border-color 0.3s; min-height: 300px; }
+        .CodeMirror { height: 100% !important; font-size: 14px; }
+        .codemirror:focus-within { border-color: #00ffcc; }
+        .controls { display: flex; flex-direction: column; gap: 12px; }
+        .inputs { display: grid; gap: 10px; }
+        .buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .buttons button { min-height: 44px; font-size: 0.8rem; padding: 8px 6px; }
+        label { color: #00d4ff; font-size: 0.8rem; margin-bottom: 2px; display: block; font-weight: 500; }
+        input, button {
+            padding: 10px 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            width: 100%;
+            min-height: 44px;
+            background: #2c3e50;
+            color: #e0e0e0;
+            border: 1px solid #34495e;
+        }
+        input:focus { outline: none; border-color: #00ffcc; box-shadow: 0 0 8px rgba(0,255,204,0.2); }
+        .format-wrapper { position: relative; }
+        .format-trigger {
+            background: #2c3e50; color: #e0e0e0; border: 1px solid #34495e;
+            padding: 10px 14px; border-radius: 8px; cursor: pointer;
+            display: flex; align-items: center; justify-content: space-between;
+            min-height: 44px; user-select: none;
+        }
+        .format-trigger:hover { border-color: #00ffcc; box-shadow: 0 0 8px rgba(0,255,204,0.2); }
+        .format-dropdown {
+            position: absolute; top: 100%; left: 0; width: 100%;
+            background: rgba(30,30,46,0.98); border: 1px solid #00d4ff;
+            border-radius: 8px; margin-top: 4px; z-index: 1000;
+            max-height: 180px; overflow-y: auto; display: none;
+            animation: slideDown 0.2s ease-out;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        .format-dropdown.active { display: block; }
+        @keyframes slideDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+        .format-option { padding: 10px 14px; cursor: pointer; font-size: 0.9rem; color: #ddd; transition: background 0.2s; }
+        .format-option:hover { background: #34495e; color: #00ffcc; }
+        .custom-format-input { margin-top: 6px; display: none; }
+        button {
+            background: linear-gradient(90deg, #00d4ff, #00ffcc);
+            color: #1a1a2e;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: none;
+        }
+        button:hover { background: linear-gradient(90deg, #00b3d9, #00e6b8); transform: translateY(-1px); }
+        button:disabled { background: #555; cursor: not-allowed; opacity: 0.6; }
+        .preview-container {
+            position: relative;
+            width: 100%;
+            margin-top: 12px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #00d4ff;
+            transition: border-color 0.3s;
+            min-height: 200px;
+            background: #1a1a2e;
+        }
+        .preview-container.active { border-color: #00ffcc; }
+        #previewFrame, #previewMessage {
+            width: 100%;
+            height: 350px;
+            display: none;
+            border: none;
+            background: #fff;
+        }
+        #previewFrame.active, #previewMessage.active { display: block; }
+        #previewMessage {
+            background: #252525;
+            color: #e0e0e0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            font-size: 0.95rem;
+        }
+        #previewMessage.active { display: flex; }
+        .preview-toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 8px 12px;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .preview-toolbar button {
+            min-height: 32px;
+            padding: 4px 12px;
+            font-size: 0.75rem;
+            background: rgba(0,212,255,0.15);
+            color: #00d4ff;
+            border: 1px solid rgba(0,212,255,0.2);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .preview-toolbar button:hover {
+            background: rgba(0,212,255,0.25);
+            transform: none;
+        }
+        .preview-toolbar .preview-status {
+            color: #888;
+            font-size: 0.75rem;
+            margin-left: auto;
+        }
+        .history { max-height: 200px; overflow-y: auto; padding-right: 4px; }
+        .history ul { list-style: none; }
+        .history li {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; background: #2c3e50; border-radius: 8px;
+            margin-bottom: 6px; transition: background 0.2s;
+        }
+        .history li:hover { background: #34495e; }
+        .history li button {
+            padding: 4px 8px; font-size: 0.8rem; background: #e74c3c; border: none;
+            border-radius: 5px; color: #fff; min-width: 32px; min-height: 32px;
+        }
+        .history li button:first-child { background: #2ecc71; margin-right: 4px; }
+        .history li button:first-child:hover { background: #27ae60; }
+        .history li button:last-child:hover { background: #c0392b; }
+        .search-bar {
+            padding: 10px 14px; width: 100%; background: #2c3e50;
+            border: 1px solid #34495e; border-radius: 8px; color: #e0e0e0;
+            margin-bottom: 10px;
+        }
+        .search-bar:focus { border-color: #00ffcc; box-shadow: 0 0 8px rgba(0,255,204,0.2); }
+        .toast {
+            position: fixed; bottom: 20px; right: 20px;
+            background: rgba(44,62,80,0.95); color: #00ffcc;
+            padding: 12px 20px; border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            opacity: 0; transition: opacity 0.3s; font-weight: 500; z-index: 9999;
+            max-width: 90vw; backdrop-filter: blur(8px);
+            border: 1px solid rgba(0,255,204,0.3);
+        }
+        .toast.show { opacity: 1; }
+        .toast.error { background: rgba(231,76,60,0.95); color: #fff; border-color: #e74c3c; }
+        .floating-actions {
+            position: fixed; right: 12px; bottom: 20px;
+            display: flex; flex-direction: column; gap: 10px; z-index: 1000;
+        }
+        .fab {
+            width: 52px; height: 52px; border-radius: 50%; border: none;
+            background: linear-gradient(45deg, #00d4ff, #00ffcc);
+            color: #1a1a2e; font-size: 18px; cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0,212,255,0.4);
+            transition: all 0.2s ease;
+            display: flex; align-items: center; justify-content: center;
+            touch-action: manipulation;
+        }
+        .fab:hover { transform: scale(1.08); }
+        .fab:active { transform: scale(0.92); }
+        .fab.copy { background: linear-gradient(45deg, #4CAF50, #45a049); color: white; }
+        .fab.append-paste { background: linear-gradient(45deg, #FF9800, #F57C00); color: white; font-size: 14px; }
+        .fab.download { background: linear-gradient(45deg, #2196F3, #1976D2); color: white; }
+        .fab.options { background: linear-gradient(45deg, #9E9E9E, #757575); color: white; }
+        .fab.settings { background: linear-gradient(45deg, #673AB7, #512DA8); color: white; }
+        .fab.preview { background: linear-gradient(45deg, #E91E63, #C2185B); color: white; }
+        .fab-badge {
+            position: absolute; top: -4px; right: -4px; background: #ff4444; color: white;
+            border-radius: 50%; width: 20px; height: 20px; font-size: 10px;
+            font-weight: bold; display: flex; align-items: center; justify-content: center;
+            border: 2px solid white;
+        }
+        .preview-close {
+            position: fixed; top: 16px; right: 16px; width: 48px; height: 48px;
+            border-radius: 50%; background: rgba(255,255,255,0.9); color: #1a1a2e;
+            border: none; font-size: 22px; cursor: pointer; display: none;
+            align-items: center; justify-content: center; z-index: 10003;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .preview-close.show { display: flex; }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+            z-index: 9998; display: none; opacity: 0; transition: opacity 0.3s;
+        }
+        .modal-overlay.show { display: block; opacity: 1; }
+        .download-options, .settings-panel {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.92);
+            background: rgba(30,30,46,0.96); backdrop-filter: blur(20px);
+            border: 1px solid #00d4ff; border-radius: 16px; padding: 24px;
+            max-width: 92vw; max-height: 90vh; width: 400px;
+            z-index: 10000; opacity: 0; visibility: hidden;
+            transition: all 0.25s ease; overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+        }
+        .download-options.show, .settings-panel.show {
+            opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1);
+        }
+        .download-options h3, .settings-panel h3 {
+            color: #00d4ff; margin: 0 0 16px 0; font-size: 1.3rem;
+            text-align: center; border-bottom: 1px solid #00d4ff; padding-bottom: 10px;
+        }
+        .download-section, .settings-section {
+            margin-bottom: 16px; padding: 14px; background: rgba(255,255,255,0.05);
+            border-radius: 10px; border: 1px solid rgba(0,212,255,0.15);
+        }
+        .download-section h4, .settings-section h4 { color: #00d4ff; margin: 0 0 8px 0; font-size: 1rem; }
+        .primary-btn, .folder-btn, .save-btn, .share-btn, .settings-save, .settings-reset {
+            width: 100%; padding: 10px; border: none; border-radius: 8px;
+            font-size: 0.9rem; cursor: pointer; margin: 4px 0;
+            transition: all 0.2s; display: flex; align-items: center;
+            justify-content: center; gap: 8px;
+        }
+        .primary-btn { background: linear-gradient(45deg, #00d4ff, #0099cc); color: white; font-weight: 600; }
+        .primary-btn:hover { background: linear-gradient(45deg, #0099cc, #007acc); transform: translateY(-1px); }
+        .folder-btn { background: linear-gradient(45deg, #4CAF50, #45a049); color: white; }
+        .folder-btn:hover { background: linear-gradient(45deg, #45a049, #3d8b3d); }
+        .save-btn { background: linear-gradient(45deg, #FF9800, #F57C00); color: white; }
+        .save-btn:hover:not(:disabled) { background: linear-gradient(45deg, #F57C00, #E65100); }
+        .share-btn { background: linear-gradient(45deg, #9C27B0, #7B1FA2); color: white; }
+        .share-btn:hover { background: linear-gradient(45deg, #7B1FA2, #6A1B9A); }
+        .settings-save { background: linear-gradient(45deg, #673AB7, #512DA8); color: white; }
+        .settings-save:hover { background: linear-gradient(45deg, #512DA8, #4527A0); }
+        .settings-reset { background: linear-gradient(45deg, #FF5722, #E64A19); color: white; }
+        .settings-reset:hover { background: linear-gradient(45deg, #E64A19, #D84315); }
+        .close-download, .settings-close {
+            width: 100%; padding: 10px; background: #dc3545; color: white;
+            border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem;
+            margin-top: 10px; transition: background 0.2s;
+        }
+        .close-download:hover, .settings-close:hover { background: #c82333; }
+        .folder-info {
+            margin-top: 8px; padding: 8px; background: rgba(0,212,255,0.1);
+            border-radius: 5px; color: #00d4ff; font-size: 0.8rem; text-align: center;
+            display: none;
+        }
+        .folder-info.show { display: block; }
+        .copy-feedback {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+            background: rgba(0,212,255,0.9); color: #1a1a2e; padding: 14px 28px;
+            border-radius: 12px; font-weight: bold; font-size: 1.1rem;
+            z-index: 10001; opacity: 0; transition: opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .copy-feedback.show { opacity: 1; }
+        .settings-input {
+            width: 100%; padding: 10px; background: rgba(255,255,255,0.08);
+            border: 1px solid #673AB7; border-radius: 5px; color: #e0e0e0;
+            font-size: 0.95rem; margin: 4px 0;
+        }
+        .settings-input:focus { outline: none; border-color: #00ffcc; box-shadow: 0 0 10px rgba(0,255,204,0.15); }
+        .settings-description { color: #999; font-size: 0.75rem; margin-top: 4px; font-style: italic; }
+        .settings-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .settings-actions button { flex: 1; }
+        .browser-warning {
+            background: rgba(255,193,7,0.1); border: 1px solid #ffc107;
+            border-radius: 8px; padding: 10px; margin-bottom: 14px;
+            color: #ffc107; font-size: 0.8rem; display: none;
+        }
+        .browser-warning.show { display: block; }
+        .install-banner {
+            background: linear-gradient(90deg, rgba(0,212,255,0.1), rgba(0,255,204,0.05));
+            border: 1px solid #00d4ff;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            color: #00d4ff;
+            font-size: 0.85rem;
+            animation: pulseGlow 2s infinite;
+        }
+        .install-banner.show { display: flex; }
+        @keyframes pulseGlow {
+            0%, 100% { border-color: #00d4ff; }
+            50% { border-color: #00ffcc; box-shadow: 0 0 20px rgba(0,255,204,0.1); }
+        }
+        .install-banner button {
+            min-height: 32px;
+            padding: 4px 16px;
+            background: linear-gradient(90deg, #00d4ff, #00ffcc);
+            color: #1a1a2e;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        @media (min-width: 600px) {
+            .container { max-width: 600px; padding: 24px; }
+            .buttons { grid-template-columns: repeat(3, 1fr); }
+            #previewFrame, #previewMessage { height: 400px; }
+            .codemirror { min-height: 400px; }
+        }
+        @media (min-width: 1024px) {
+            .container { max-width: 800px; }
+            .buttons { grid-template-columns: repeat(4, 1fr); }
+        }
+        @media (max-width: 480px) {
+            .floating-actions { right: 8px; bottom: 12px; gap: 8px; }
+            .fab { width: 44px; height: 44px; font-size: 15px; }
+            .container { padding: 14px 12px; }
+            h1 { font-size: 1.2rem; }
+            #previewFrame, #previewMessage { height: 250px; }
+        }
+        /* Fullscreen preview */
+        #previewFrame.fullscreen, #previewMessage.fullscreen {
+            position: fixed; top:0; left:0; width:100vw; height:100vh; z-index:10002;
+            border:none; border-radius:0; margin:0; background:#fff;
+        }
+        #previewMessage.fullscreen { background:#1a1a2e; color:#e0e0e0; display:flex; align-items:center; justify-content:center; }
+    </style>
+</head>
+<body>
+    <div class="container" role="main">
+        <h1><i class="fas fa-code"></i> FileGen Pro</h1>
+
+        <!-- Install Banner -->
+        <div id="installBanner" class="install-banner">
+            <i class="fas fa-download" style="font-size:1.2rem;"></i>
+            <span style="flex:1;">Install this app on your device</span>
+            <button onclick="installApp()">Install</button>
+        </div>
+
+        <div id="browserWarning" class="browser-warning"><i class="fas fa-exclamation-triangle"></i> Some features require HTTPS or modern browser.</div>
+
+        <!-- Editor Section -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2><i class="fas fa-edit"></i> Editor</h2>
+                <span>▼</span>
+            </div>
+            <div class="section-content active">
+                <div class="codemirror">
+                    <textarea id="htmlEditor"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2><i class="fas fa-cogs"></i> Controls</h2>
+                <span>▼</span>
+            </div>
+            <div class="section-content active">
+                <div class="controls">
+                    <div class="inputs">
+                        <div>
+                            <label for="filenameBase">Filename</label>
+                            <input type="text" id="filenameBase" placeholder="base name" value="index">
+                        </div>
+                        <div>
+                            <label for="folderPath">Folder</label>
+                            <input type="text" id="folderPath" readonly placeholder="No folder selected">
+                        </div>
+                        <div>
+                            <label>Format</label>
+                            <div class="format-wrapper">
+                                <div class="format-trigger" onclick="toggleFormatDropdown()">
+                                    <span class="selected-format" id="selectedFormat">.html</span>
+                                    <span class="arrow">▼</span>
+                                </div>
+                                <div class="format-dropdown" id="formatDropdown">
+                                    <div class="format-option" data-format="html">.html</div>
+                                    <div class="format-option" data-format="css">.css</div>
+                                    <div class="format-option" data-format="js">.js</div>
+                                    <div class="format-option" data-format="txt">.txt</div>
+                                    <div class="format-option" data-format="json">.json</div>
+                                    <div class="format-option" data-format="xml">.xml</div>
+                                    <div class="format-option" data-format="php">.php</div>
+                                    <div class="format-option" data-format="py">.py</div>
+                                    <div class="format-option" data-format="java">.java</div>
+                                    <div class="format-option" data-format="cpp">.cpp</div>
+                                    <div class="format-option" data-format="c">.c</div>
+                                    <div class="format-option" data-format="md">.md</div>
+                                    <div class="format-option" data-format="custom">Custom…</div>
+                                </div>
+                                <input type="text" id="customFormatInput" class="custom-format-input" placeholder="e.g. ts">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="buttons">
+                        <button onclick="selectFolder()"><i class="fas fa-folder-open"></i> Select</button>
+                        <button onclick="clearFolder()"><i class="fas fa-trash"></i> Clear</button>
+                        <button onclick="clearEditor()"><i class="fas fa-eraser"></i> Clear</button>
+                        <button id="downloadButton" onclick="generateAndDownload()"><i class="fas fa-download"></i> Generate</button>
+                        <button onclick="previewHtml()"><i class="fas fa-eye"></i> Preview</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Preview Section - Now with proper container -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2><i class="fas fa-desktop"></i> Preview</h2>
+                <span>▼</span>
+            </div>
+            <div class="section-content">
+                <div class="preview-container" id="previewContainer">
+                    <div class="preview-toolbar">
+                        <button onclick="refreshPreview()"><i class="fas fa-sync"></i> Refresh</button>
+                        <button onclick="toggleFullScreenPreview()"><i class="fas fa-expand"></i> Fullscreen</button>
+                        <span class="preview-status" id="previewStatus">Ready</span>
+                    </div>
+                    <iframe id="previewFrame" sandbox="allow-scripts allow-same-origin allow-modals allow-popups allow-forms"></iframe>
+                    <div id="previewMessage">Enter HTML content and click Preview to see it here.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="section">
+            <div class="section-header" onclick="toggleSection(this)">
+                <h2><i class="fas fa-history"></i> History</h2>
+                <span>▼</span>
+            </div>
+            <div class="section-content active">
+                <input type="text" class="search-bar" id="historySearch" placeholder="Search history…" oninput="filterHistory()">
+                <div class="history"><ul id="fileHistory"></ul></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Actions -->
+    <div class="floating-actions">
+        <button class="fab paste" onclick="pasteCode()" title="Paste (replace)"><i class="fas fa-paste"></i></button>
+        <button class="fab append-paste" onclick="appendPasteCode()" title="Append paste"><i class="fas fa-paste"></i><span style="font-size:12px;">+</span></button>
+        <button class="fab copy" onclick="copyCode()" title="Copy code"><i class="fas fa-copy"></i></button>
+        <button class="fab download" onclick="oneClickDownload()" title="One-click download"><i class="fas fa-download"></i><span class="fab-badge">1</span></button>
+        <button class="fab options" onclick="showDownloadOptions()" title="Download options"><i class="fas fa-cog"></i></button>
+        <button class="fab settings" onclick="showSettings()" title="Settings"><i class="fas fa-tools"></i></button>
+        <button class="fab preview" onclick="toggleFullScreenPreview()" title="Fullscreen preview"><i class="fas fa-eye"></i></button>
+    </div>
+
+    <button class="preview-close" id="previewClose" onclick="toggleFullScreenPreview()"><i class="fas fa-times"></i></button>
+
+    <!-- Download Options Modal -->
+    <div id="downloadOptions" class="download-options">
+        <h3><i class="fas fa-download"></i> Download Options</h3>
+        <div class="download-section">
+            <h4>Quick</h4>
+            <button onclick="quickDownload()" class="primary-btn"><i class="fas fa-download"></i> Download to default</button>
+        </div>
+        <div class="download-section">
+            <h4>Folder</h4>
+            <button onclick="selectFolderForDownload()" class="folder-btn"><i class="fas fa-folder-open"></i> Choose folder</button>
+            <button onclick="saveToSelectedFolder()" class="save-btn" id="saveToFolderBtn" disabled><i class="fas fa-save"></i> Save to selected</button>
+            <div id="selectedFolderInfo" class="folder-info"></div>
+        </div>
+        <div class="download-section">
+            <h4>Share</h4>
+            <button onclick="shareFile()" class="share-btn"><i class="fas fa-share"></i> Share file</button>
+        </div>
+        <button class="close-download" onclick="hideDownloadOptions()"><i class="fas fa-times"></i> Close</button>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="settingsPanel" class="settings-panel">
+        <h3><i class="fas fa-tools"></i> Settings</h3>
+        <div class="settings-section">
+            <h4>Default filename</h4>
+            <label class="settings-label">Base name</label>
+            <input type="text" id="defaultFilename" class="settings-input" value="index">
+            <div class="settings-description">Used as base for generated files.</div>
+        </div>
+        <div class="settings-section">
+            <h4>Default format</h4>
+            <div class="format-wrapper">
+                <div class="format-trigger" onclick="toggleSettingsFormatDropdown()">
+                    <span class="selected-format" id="settingsSelectedFormat">.html</span>
+                    <span class="arrow">▼</span>
+                </div>
+                <div class="format-dropdown" id="settingsFormatDropdown">
+                    <div class="format-option" data-format="html">.html</div>
+                    <div class="format-option" data-format="css">.css</div>
+                    <div class="format-option" data-format="js">.js</div>
+                    <div class="format-option" data-format="txt">.txt</div>
+                    <div class="format-option" data-format="json">.json</div>
+                    <div class="format-option" data-format="xml">.xml</div>
+                    <div class="format-option" data-format="php">.php</div>
+                    <div class="format-option" data-format="py">.py</div>
+                    <div class="format-option" data-format="java">.java</div>
+                    <div class="format-option" data-format="cpp">.cpp</div>
+                    <div class="format-option" data-format="c">.c</div>
+                    <div class="format-option" data-format="md">.md</div>
+                    <div class="format-option" data-format="custom">Custom…</div>
+                </div>
+                <input type="text" id="settingsCustomFormat" class="settings-input" placeholder="e.g. ts" style="display:none; margin-top:6px;">
+            </div>
+            <div class="settings-description">Default extension for new files.</div>
+        </div>
+        <div class="settings-actions">
+            <button class="settings-save" onclick="saveSettings()"><i class="fas fa-save"></i> Save</button>
+            <button class="settings-reset" onclick="resetSettings()"><i class="fas fa-undo"></i> Reset</button>
+        </div>
+        <button class="settings-close" onclick="hideSettings()"><i class="fas fa-times"></i> Close</button>
+    </div>
+
+    <div id="copyFeedback" class="copy-feedback"></div>
+    <div id="toast" class="toast"></div>
+
+    <!-- CodeMirror -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/htmlmixed/htmlmixed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/clike/clike.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/php/php.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.9/mode/markdown/markdown.min.js"></script>
+    <script>
+        // ----- Main App -----
+        let editor;
+        let isPreviewVisible = false;
+        let isFullScreen = false;
+        let currentPreviewUrl = null;
+        let directoryHandle = null;
+        let fileHistory = JSON.parse(localStorage.getItem('fileHistory')) || [];
+        let deferredPrompt = null;
+
+        // ----- PWA Installation -----
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installBanner').classList.add('show');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            document.getElementById('installBanner').classList.remove('show');
+            showToast('App installed successfully! 🎉');
+        });
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        showToast('App installed! 🎉');
+                    } else {
+                        showToast('Installation declined');
+                    }
+                    deferredPrompt = null;
+                    document.getElementById('installBanner').classList.remove('show');
+                });
+            } else {
+                showToast('Installation not available. Try opening in Chrome.', true);
+            }
+        }
+
+        // ----- Init -----
+        document.addEventListener('DOMContentLoaded', function() {
+            checkBrowser();
+            initEditor();
+            loadSaved();
+            updateHistoryUI();
+            initFormatSelectors();
+            // close dropdowns on outside click
+            document.addEventListener('click', (e) => {
+                const dd = document.getElementById('formatDropdown');
+                const trigger = document.querySelector('.format-trigger');
+                if (trigger && !trigger.contains(e.target) && !dd.contains(e.target)) {
+                    dd.classList.remove('active');
+                    trigger.querySelector('.arrow').style.transform = 'rotate(0deg)';
+                }
+                const sdd = document.getElementById('settingsFormatDropdown');
+                const strigger = document.querySelector('#settingsPanel .format-trigger');
+                if (strigger && !strigger.contains(e.target) && !sdd.contains(e.target)) {
+                    sdd.classList.remove('active');
+                    strigger.querySelector('.arrow').style.transform = 'rotate(0deg)';
+                }
+            });
+            // keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); generateAndDownload(); }
+                if ((e.ctrlKey || e.metaKey) && e.key === 'p') { e.preventDefault(); toggleFullScreenPreview(); }
+                if (e.key === 'Escape' && isFullScreen) toggleFullScreenPreview();
+            });
+            // auto-save draft
+            setInterval(() => {
+                const content = editor ? editor.getValue() : document.getElementById('htmlEditor').value;
+                if (content.trim()) localStorage.setItem('draftContent', content);
+            }, 30000);
+            // restore draft if exists
+            const draft = localStorage.getItem('draftContent');
+            if (draft && editor) { editor.setValue(draft); }
+            // check if already installed
+            if (window.matchMedia('(display-mode: standalone)').matches) {
+                document.getElementById('installBanner').classList.remove('show');
+            }
+        });
+
+        function checkBrowser() {
+            const warn = document.getElementById('browserWarning');
+            if (!('showDirectoryPicker' in window && window.isSecureContext)) {
+                warn.classList.add('show');
+            }
+        }
+
+        function initEditor() {
+            try {
+                editor = CodeMirror.fromTextArea(document.getElementById('htmlEditor'), {
+                    lineNumbers: true,
+                    mode: 'htmlmixed',
+                    theme: 'dracula',
+                    autoCloseTags: true,
+                    matchBrackets: true,
+                    lineWrapping: true,
+                    indentWithTabs: true,
+                    tabSize: 2,
+                    extraKeys: { "Ctrl-Space": "autocomplete" }
+                });
+                editor.setSize('100%', '100%');
+                const saved = localStorage.getItem('editorContent') || '';
+                editor.setValue(saved);
+                editor.on('change', () => {
+                    localStorage.setItem('editorContent', editor.getValue());
+                    if (isPreviewVisible || isFullScreen) updatePreview();
+                });
+                setTimeout(() => editor.refresh(), 150);
+                window.addEventListener('resize', () => editor.refresh());
+            } catch (e) {
+                console.warn('CodeMirror fallback', e);
+                const ta = document.getElementById('htmlEditor');
+                ta.style.display = 'block';
+                ta.style.minHeight = '300px';
+                ta.style.background = '#1a1a1a';
+                ta.style.color = '#e0e0e0';
+                ta.style.padding = '10px';
+                ta.style.border = 'none';
+                ta.style.fontFamily = "'JetBrains Mono', monospace";
+                ta.value = localStorage.getItem('editorContent') || '';
+                ta.addEventListener('input', function() {
+                    localStorage.setItem('editorContent', this.value);
+                    if (isPreviewVisible || isFullScreen) updatePreview();
+                });
+            }
+        }
+
+        function loadSaved() {
+            const folder = localStorage.getItem('folderPath');
+            const selected = localStorage.getItem('folderSelected') === 'true';
+            if (folder && selected) {
+                document.getElementById('folderPath').value = folder;
+                directoryHandle = { name: folder };
+            }
+            const base = localStorage.getItem('filenameBase') || 'index';
+            document.getElementById('filenameBase').value = base;
+            document.getElementById('filenameBase').addEventListener('input', function() {
+                localStorage.setItem('filenameBase', this.value);
+            });
+        }
+
+        // ----- Format Selectors -----
+        function initFormatSelectors() {
+            const savedFormat = localStorage.getItem('fileFormat') || 'html';
+            const custom = localStorage.getItem('customFormat') || '';
+            updateSelectedFormatUI(savedFormat, custom);
+            // main dropdown
+            document.querySelectorAll('#formatDropdown .format-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    const val = opt.getAttribute('data-format');
+                    handleFormatPick(val, 'main');
+                });
+            });
+            // settings dropdown
+            document.querySelectorAll('#settingsFormatDropdown .format-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    const val = opt.getAttribute('data-format');
+                    handleFormatPick(val, 'settings');
+                });
+            });
+            // custom inputs
+            document.getElementById('customFormatInput').addEventListener('input', (e) => {
+                handleCustomInput(e.target.value, 'main');
+            });
+            document.getElementById('settingsCustomFormat').addEventListener('input', (e) => {
+                handleCustomInput(e.target.value, 'settings');
+            });
+        }
+
+        function updateSelectedFormatUI(format, custom) {
+            const mainSel = document.getElementById('selectedFormat');
+            const setSel = document.getElementById('settingsSelectedFormat');
+            let display = format === 'custom' && custom ? `Custom (.${custom})` : `.${format}`;
+            mainSel.textContent = display;
+            setSel.textContent = display;
+            const customMain = document.getElementById('customFormatInput');
+            const customSet = document.getElementById('settingsCustomFormat');
+            if (format === 'custom' && custom) {
+                customMain.value = custom;
+                customSet.value = custom;
+                customMain.style.display = 'block';
+                customSet.style.display = 'block';
+            } else {
+                customMain.value = '';
+                customSet.value = '';
+                customMain.style.display = 'none';
+                customSet.style.display = 'none';
+            }
+            updateEditorMode(format === 'custom' ? custom : format);
+        }
+
+        function handleFormatPick(value, source) {
+            const customInput = source === 'main' ? document.getElementById('customFormatInput') : document.getElementById('settingsCustomFormat');
+            const otherInput = source === 'main' ? document.getElementById('settingsCustomFormat') : document.getElementById('customFormatInput');
+            if (value === 'custom') {
+                customInput.style.display = 'block';
+                otherInput.style.display = 'block';
+                customInput.focus();
+                return;
+            }
+            customInput.style.display = 'none';
+            otherInput.style.display = 'none';
+            customInput.value = '';
+            otherInput.value = '';
+            localStorage.setItem('fileFormat', value);
+            localStorage.removeItem('customFormat');
+            updateSelectedFormatUI(value, '');
+            showToast(`Format set to .${value}`);
+            updateEditorMode(value);
+            document.getElementById('formatDropdown').classList.remove('active');
+            document.getElementById('settingsFormatDropdown').classList.remove('active');
+            document.querySelector('.format-trigger .arrow').style.transform = 'rotate(0deg)';
+            document.querySelector('#settingsPanel .format-trigger .arrow').style.transform = 'rotate(0deg)';
+        }
+
+        function handleCustomInput(value, source) {
+            const clean = value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+            const other = source === 'main' ? document.getElementById('settingsCustomFormat') : document.getElementById('customFormatInput');
+            other.value = clean;
+            if (clean) {
+                localStorage.setItem('fileFormat', 'custom');
+                localStorage.setItem('customFormat', clean);
+                updateSelectedFormatUI('custom', clean);
+                showToast(`Custom format .${clean}`);
+                updateEditorMode(clean);
+            }
+        }
+
+        function updateEditorMode(format) {
+            if (!editor) return;
+            let mode = 'text/plain';
+            switch (format) {
+                case 'html': mode = 'htmlmixed'; break;
+                case 'css': mode = 'css'; break;
+                case 'js': mode = 'javascript'; break;
+                case 'json': mode = 'application/json'; break;
+                case 'xml': mode = 'xml'; break;
+                case 'php': mode = 'php'; break;
+                case 'py': mode = 'python'; break;
+                case 'java': case 'cpp': case 'c': mode = 'clike'; break;
+                case 'md': mode = 'markdown'; break;
+                default: mode = 'text/plain';
+            }
+            editor.setOption('mode', mode);
+            editor.refresh();
+        }
+
+        function toggleFormatDropdown() {
+            const dd = document.getElementById('formatDropdown');
+            const arrow = document.querySelector('.format-trigger .arrow');
+            dd.classList.toggle('active');
+            arrow.style.transform = dd.classList.contains('active') ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        function toggleSettingsFormatDropdown() {
+            const dd = document.getElementById('settingsFormatDropdown');
+            const arrow = document.querySelector('#settingsPanel .format-trigger .arrow');
+            dd.classList.toggle('active');
+            arrow.style.transform = dd.classList.contains('active') ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        function getEffectiveFormat() {
+            const f = localStorage.getItem('fileFormat') || 'html';
+            const c = localStorage.getItem('customFormat');
+            return f === 'custom' && c ? c : f;
+        }
+
+        function getMimeType(format) {
+            const map = { html:'text/html', css:'text/css', js:'application/javascript', txt:'text/plain',
+                json:'application/json', xml:'application/xml', php:'application/php', py:'text/x-python',
+                java:'text/x-java-source', cpp:'text/x-c++src', c:'text/x-csrc', md:'text/markdown', ts:'text/typescript' };
+            return map[format] || 'text/plain';
+        }
+
+        // ----- Core Functions -----
+        function toggleSection(header) {
+            const content = header.nextElementSibling;
+            content.classList.toggle('active');
+            const span = header.querySelector('span');
+            span.textContent = content.classList.contains('active') ? '▼' : '▶';
+            if (content.classList.contains('active') && content.querySelector('#htmlEditor') && editor) {
+                setTimeout(() => editor.refresh(), 100);
+            }
+            // If preview section is opened, update preview
+            if (content.classList.contains('active') && content.querySelector('#previewContainer')) {
+                if (isPreviewVisible) updatePreview();
+            }
+        }
+
+        function showToast(msg, isError = false) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            if (isError) t.classList.add('error');
+            else t.classList.remove('error');
+            clearTimeout(t._timeout);
+            t._timeout = setTimeout(() => t.classList.remove('show', 'error'), 3000);
+        }
+
+        function getContent() { return editor ? editor.getValue() : document.getElementById('htmlEditor').value; }
+
+        function setContent(val) {
+            if (editor) editor.setValue(val);
+            else document.getElementById('htmlEditor').value = val;
+            localStorage.setItem('editorContent', val);
+        }
+
+        async function selectFolder() {
+            if ('showDirectoryPicker' in window && window.isSecureContext) {
+                try {
+                    directoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                    await verifyPermission(directoryHandle, true);
+                    document.getElementById('folderPath').value = directoryHandle.name;
+                    localStorage.setItem('folderPath', directoryHandle.name);
+                    localStorage.setItem('folderSelected', 'true');
+                    showToast(`Folder "${directoryHandle.name}" selected`);
+                } catch (e) {
+                    if (e.name !== 'AbortError') showToast('Folder selection error', true);
+                }
+            } else {
+                showToast('Folder selection requires HTTPS', true);
+            }
+        }
+
+        async function verifyPermission(handle, write) {
+            const opts = { mode: write ? 'readwrite' : 'read' };
+            if ((await handle.queryPermission(opts)) === 'granted') return true;
+            if ((await handle.requestPermission(opts)) === 'granted') return true;
+            return false;
+        }
+
+        function clearFolder() {
+            directoryHandle = null;
+            document.getElementById('folderPath').value = '';
+            localStorage.removeItem('folderPath');
+            localStorage.removeItem('folderSelected');
+            showToast('Folder cleared');
+        }
+
+        function clearEditor() {
+            setContent('');
+            showToast('Editor cleared');
+        }
+
+        async function generateAndDownload() {
+            const content = getContent();
+            const base = document.getElementById('filenameBase').value || 'index';
+            if (!content.trim()) { showToast('Enter some content', true); return; }
+            const filename = await generateUniqueFilename(base);
+            if (directoryHandle && await verifyPermission(directoryHandle, true)) {
+                const fileHandle = await directoryHandle.getFileHandle(filename, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(content);
+                await writable.close();
+                addHistory(filename, content);
+                showToast(`Saved "${filename}" to folder`);
+            } else {
+                addHistory(filename, content);
+                downloadFile(content, filename);
+            }
+        }
+
+        function downloadFile(content, filename) {
+            const format = getEffectiveFormat();
+            const blob = new Blob([content], { type: getMimeType(format) });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Downloaded "${filename}"`);
+        }
+
+        async function generateUniqueFilename(base) {
+            const ext = getEffectiveFormat();
+            const cleanBase = base.replace(/\.[^/.]+$/, '') || 'index';
+            let filename = `${cleanBase}.${ext}`;
+            let counter = 0;
+            if (directoryHandle) {
+                while (true) {
+                    try { await directoryHandle.getFileHandle(filename); counter++; filename = `${cleanBase}${counter}.${ext}`; }
+                    catch { break; }
+                }
+            } else {
+                const existing = fileHistory.map(i => i.filename);
+                while (existing.includes(filename)) { counter++; filename = `${cleanBase}${counter}.${ext}`; }
+            }
+            return filename;
+        }
+
+        function addHistory(filename, content) {
+            const item = { filename, content, timestamp: new Date().toLocaleString(), id: Date.now() };
+            fileHistory = fileHistory.filter(i => i.filename !== filename);
+            fileHistory.unshift(item);
+            if (fileHistory.length > 15) fileHistory = fileHistory.slice(0, 15);
+            localStorage.setItem('fileHistory', JSON.stringify(fileHistory));
+            updateHistoryUI();
+        }
+
+        function updateHistoryUI() {
+            const list = document.getElementById('fileHistory');
+            list.innerHTML = '';
+            if (!fileHistory.length) { list.innerHTML = '<li style="text-align:center;color:#888;">No files yet</li>'; return; }
+            fileHistory.forEach(item => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <div><strong>${item.filename}</strong><br><small>${item.timestamp}</small></div>
+                    <div>
+                        <button onclick="loadFromHistory('${item.id}')" title="Load"><i class="fas fa-upload"></i></button>
+                        <button onclick="removeFromHistory('${item.id}')" title="Remove"><i class="fas fa-trash"></i></button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function loadFromHistory(id) {
+            const item = fileHistory.find(i => i.id == id);
+            if (item) {
+                setContent(item.content);
+                const base = item.filename.replace(/\.[^/.]+$/, '');
+                document.getElementById('filenameBase').value = base;
+                localStorage.setItem('filenameBase', base);
+                showToast(`Loaded "${item.filename}"`);
+                // Auto-open preview if HTML
+                if (item.filename.endsWith('.html')) {
+                    previewHtml();
+                }
+            }
+        }
+
+        function removeFromHistory(id) {
+            fileHistory = fileHistory.filter(i => i.id != id);
+            localStorage.setItem('fileHistory', JSON.stringify(fileHistory));
+            updateHistoryUI();
+            showToast('Removed from history');
+        }
+
+        function filterHistory() {
+            const q = document.getElementById('historySearch').value.toLowerCase();
+            document.querySelectorAll('#fileHistory li').forEach(li => {
+                const txt = li.textContent.toLowerCase();
+                li.style.display = txt.includes(q) ? '' : 'none';
+            });
+        }
+
+        // ----- Preview with proper positioning -----
+        function updatePreview() {
+            const frame = document.getElementById('previewFrame');
+            const msg = document.getElementById('previewMessage');
+            const status = document.getElementById('previewStatus');
+            const container = document.getElementById('previewContainer');
+            const content = getContent();
+
+            if (!content.trim()) {
+                frame.classList.remove('active');
+                msg.classList.remove('active');
+                container.classList.remove('active');
+                status.textContent = 'No content';
+                if (currentPreviewUrl) { URL.revokeObjectURL(currentPreviewUrl); currentPreviewUrl = null; }
+                return;
+            }
+
+            const format = getEffectiveFormat();
+            if (format !== 'html') {
+                frame.classList.remove('active');
+                msg.classList.add('active');
+                container.classList.add('active');
+                status.textContent = 'Preview only for HTML';
+                if (currentPreviewUrl) { URL.revokeObjectURL(currentPreviewUrl); currentPreviewUrl = null; }
+                return;
+            }
+
+            msg.classList.remove('active');
+            if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+            const blob = new Blob([content], { type: 'text/html' });
+            currentPreviewUrl = URL.createObjectURL(blob);
+            frame.src = currentPreviewUrl;
+            frame.classList.add('active');
+            container.classList.add('active');
+            status.textContent = 'Preview ready';
+            isPreviewVisible = true;
+
+            // Ensure preview section is visible
+            const previewSection = document.querySelector('.section:has(#previewContainer) .section-content');
+            if (previewSection && !previewSection.classList.contains('active')) {
+                const header = previewSection.closest('.section').querySelector('.section-header');
+                if (header) toggleSection(header);
+            }
+        }
+
+        function refreshPreview() {
+            if (isPreviewVisible) {
+                updatePreview();
+                showToast('Preview refreshed');
+            } else {
+                previewHtml();
+            }
+        }
+
+        function previewHtml() {
+            if (!isPreviewVisible) {
+                updatePreview();
+                showToast('Preview shown');
+                // Ensure the preview section is expanded
+                const previewSection = document.querySelector('.section:has(#previewContainer) .section-content');
+                if (previewSection && !previewSection.classList.contains('active')) {
+                    const header = previewSection.closest('.section').querySelector('.section-header');
+                    if (header) toggleSection(header);
+                }
+                // Scroll to preview
+                setTimeout(() => {
+                    document.getElementById('previewContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 200);
+            } else {
+                document.getElementById('previewFrame').classList.remove('active');
+                document.getElementById('previewMessage').classList.remove('active');
+                document.getElementById('previewContainer').classList.remove('active');
+                isPreviewVisible = false;
+                if (currentPreviewUrl) { URL.revokeObjectURL(currentPreviewUrl); currentPreviewUrl = null; }
+                showToast('Preview hidden');
+            }
+            if (isFullScreen) toggleFullScreenPreview();
+        }
+
+        function toggleFullScreenPreview() {
+            const frame = document.getElementById('previewFrame');
+            const msg = document.getElementById('previewMessage');
+            const closeBtn = document.getElementById('previewClose');
+            const content = getContent();
+            if (!content.trim()) { showToast('Add content first', true); return; }
+            if (!isFullScreen) {
+                // Make sure preview is visible
+                if (!isPreviewVisible) updatePreview();
+                if (getEffectiveFormat() === 'html') {
+                    frame.classList.add('fullscreen');
+                    msg.classList.remove('fullscreen');
+                    frame.classList.add('active');
+                } else {
+                    msg.classList.add('fullscreen');
+                    frame.classList.remove('fullscreen');
+                    msg.classList.add('active');
+                }
+                closeBtn.classList.add('show');
+                isFullScreen = true;
+                showToast('Fullscreen preview');
+            } else {
+                frame.classList.remove('fullscreen');
+                msg.classList.remove('fullscreen');
+                closeBtn.classList.remove('show');
+                isFullScreen = false;
+                if (!isPreviewVisible) {
+                    frame.classList.remove('active');
+                    msg.classList.remove('active');
+                    if (currentPreviewUrl) { URL.revokeObjectURL(currentPreviewUrl); currentPreviewUrl = null; }
+                }
+                showToast('Preview closed');
+            }
+        }
+
+        // ----- FAB Actions -----
+        async function copyCode() {
+            const c = getContent();
+            if (!c.trim()) { showToast('Nothing to copy', true); return; }
+            try {
+                await navigator.clipboard.writeText(c);
+                showCopyFeedback('Copied!');
+            } catch {
+                const ta = document.createElement('textarea');
+                ta.value = c; ta.style.position='fixed'; ta.style.left='-9999px';
+                document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+                showCopyFeedback('Copied!');
+            }
+        }
+
+        function showCopyFeedback(msg) {
+            const fb = document.getElementById('copyFeedback');
+            fb.textContent = msg; fb.classList.add('show');
+            setTimeout(() => fb.classList.remove('show'), 1800);
+        }
+
+        async function pasteCode() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text.trim()) { setContent(text); showToast('Pasted!'); }
+                else showToast('Clipboard empty', true);
+            } catch { showToast('Paste not supported', true); }
+        }
+
+        async function appendPasteCode() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text.trim()) {
+                    const cur = getContent();
+                    setContent(cur + '\n' + text);
+                    showToast('Appended!');
+                } else showToast('Clipboard empty', true);
+            } catch { showToast('Append not supported', true); }
+        }
+
+        async function oneClickDownload() {
+            const content = getContent();
+            const base = document.getElementById('filenameBase').value || 'index';
+            if (!content.trim()) { showToast('Enter content', true); return; }
+            const filename = await generateUniqueFilename(base);
+            if (directoryHandle && await verifyPermission(directoryHandle, true)) {
+                const fh = await directoryHandle.getFileHandle(filename, { create: true });
+                const w = await fh.createWritable();
+                await w.write(content); await w.close();
+                addHistory(filename, content);
+                showToast(`Saved "${filename}"`);
+            } else {
+                addHistory(filename, content);
+                downloadFile(content, filename);
+            }
+        }
+
+        // ----- Download Options Modal -----
+        function showDownloadOptions() {
+            document.getElementById('downloadOptions').classList.add('show');
+            updateFolderInfoUI();
+        }
+        function hideDownloadOptions() {
+            document.getElementById('downloadOptions').classList.remove('show');
+        }
+
+        async function quickDownload() {
+            const content = getContent();
+            const base = document.getElementById('filenameBase').value || 'index';
+            if (!content.trim()) { showToast('Enter content', true); return; }
+            const filename = await generateUniqueFilename(base);
+            downloadFile(content, filename);
+            hideDownloadOptions();
+        }
+
+        async function selectFolderForDownload() {
+            if ('showDirectoryPicker' in window && window.isSecureContext) {
+                try {
+                    directoryHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                    await verifyPermission(directoryHandle, true);
+                    document.getElementById('folderPath').value = directoryHandle.name;
+                    localStorage.setItem('folderPath', directoryHandle.name);
+                    localStorage.setItem('folderSelected', 'true');
+                    updateFolderInfoUI();
+                    showToast(`Folder "${directoryHandle.name}" selected`);
+                    document.getElementById('saveToFolderBtn').disabled = false;
+                } catch (e) {
+                    if (e.name !== 'AbortError') showToast('Folder error', true);
+                }
+            } else showToast('HTTPS required', true);
+        }
+
+        async function saveToSelectedFolder() {
+            const content = getContent();
+            const base = document.getElementById('filenameBase').value || 'index';
+            if (!content.trim()) { showToast('Enter content', true); return; }
+            if (!directoryHandle) { showToast('Select a folder first', true); return; }
+            if (!await verifyPermission(directoryHandle, true)) { showToast('Permission denied', true); return; }
+            const filename = await generateUniqueFilename(base);
+            const fh = await directoryHandle.getFileHandle(filename, { create: true });
+            const w = await fh.createWritable();
+            await w.write(content); await w.close();
+            addHistory(filename, content);
+            showToast(`Saved to "${directoryHandle.name}"`);
+            hideDownloadOptions();
+        }
+
+        async function shareFile() {
+            const content = getContent();
+            const base = document.getElementById('filenameBase').value || 'index';
+            const filename = await generateUniqueFilename(base);
+            const format = getEffectiveFormat();
+            const file = new File([content], filename, { type: getMimeType(format) });
+            if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: filename });
+                showToast('Shared!');
+            } else showToast('Sharing not supported', true);
+            hideDownloadOptions();
+        }
+
+        function updateFolderInfoUI() {
+            const info = document.getElementById('selectedFolderInfo');
+            const btn = document.getElementById('saveToFolderBtn');
+            if (directoryHandle) {
+                info.textContent = `📁 ${directoryHandle.name}`;
+                info.classList.add('show');
+                btn.disabled = false;
+            } else {
+                info.textContent = 'No folder selected';
+                info.classList.remove('show');
+                btn.disabled = true;
+            }
+        }
+
+        // ----- Settings -----
+        function showSettings() {
+            document.getElementById('settingsPanel').classList.add('show');
+            document.getElementById('defaultFilename').value = localStorage.getItem('defaultFilename') || 'index';
+        }
+        function hideSettings() {
+            document.getElementById('settingsPanel').classList.remove('show');
+        }
+
+        function saveSettings() {
+            const name = document.getElementById('defaultFilename').value.trim() || 'index';
+            localStorage.setItem('defaultFilename', name);
+            document.getElementById('filenameBase').value = name;
+            localStorage.setItem('filenameBase', name);
+            showToast('Settings saved');
+            hideSettings();
+        }
+
+        function resetSettings() {
+            localStorage.removeItem('defaultFilename');
+            localStorage.setItem('fileFormat', 'html');
+            localStorage.removeItem('customFormat');
+            document.getElementById('defaultFilename').value = 'index';
+            document.getElementById('filenameBase').value = 'index';
+            updateSelectedFormatUI('html', '');
+            showToast('Reset to defaults');
+            hideSettings();
+        }
+
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('SW registered'))
+                .catch(err => console.log('SW registration failed:', err));
+        }
+    </script>
+</body>
+</html>
